@@ -1,12 +1,23 @@
+###############################################################
+# Dev.: Charlon F. Monteiro
+# project: Banco de Dados Sociobiodiversidade
+# file: insert_species.py
+# description: Generates SQL commands for species records from Excel,
+#              preparing textual fields and missing values for SQL.
+# Last update: 2026-10-23
+###############################################################
+
 import pandas as pd
 from utils.base import SQLGenerator
 
 # 1. CARREGAMENTO DOS DADOS
 file_path = "docs/dados_biologicos.xlsx"
+# Carrega os dados de origem para a geração dos comandos SQL.
 df = pd.read_excel(file_path, sheet_name="Informações sobre as espécies ")
 
 db = SQLGenerator(df)
 
+# Prepara textos para inserção SQL e identifica valores ausentes.
 def escape_text(value):
     # Escapa aspas simples e retorna None se valor for vazio ou NaN
     if pd.isna(value) or value is None:
@@ -21,6 +32,7 @@ for i, row in df.iterrows():
 
     vernacular_raw = escape_text(row.get("vernacularName"))
 
+    # Registra e ignora linhas sem nome popular preenchido.
     if not vernacular_raw:
         db.erros.append({
             "linha Excel": i + 2,
@@ -80,5 +92,6 @@ for i, row in df.iterrows():
 # 5. SAÍDA E RELATÓRIO
 # ============================================================
 
+# Salva os comandos gerados e apresenta o relatório do processamento.
 db.save_sql("inserts_species.sql")
 db.report()

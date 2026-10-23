@@ -1,3 +1,12 @@
+###############################################################
+# Dev.: Charlon F. Monteiro
+# project: Banco de Dados Sociobiodiversidade
+# file: insert_pp.py
+# description: Generates SQL commands for public policy records from Excel,
+#              mapping policy types, institutions and legislative status.
+# Last update: 2026-10-23
+###############################################################
+
 import pandas as pd
 from utils.base import SQLGenerator
 from utils.maps import map_tipo, map_instituicao, map_statusLaw
@@ -7,10 +16,11 @@ from utils.helpers import normalize_map, safe_map
 file_path = "docs/public_policies.xlsx"
 output_sql = "inserts_public_policies.sql"
 
+# Carrega os dados de origem para a geração dos comandos SQL.
 df = pd.read_excel(file_path)
 db = SQLGenerator(df)
 
-# normaliza maps
+# normaliza maps (tipo, instituicao e status)
 n_map_tipo = normalize_map(map_tipo)
 n_map_instituicao = normalize_map(map_instituicao)
 n_map_status = normalize_map(map_statusLaw)
@@ -28,6 +38,7 @@ for i, row in df.iterrows():
     instituicao = safe_map(row.get("institution"), n_map_instituicao)
     status = safe_map(row.get("LegislativeStatus"), n_map_status)
 
+    # Exige correspondência nos três mapas antes de gerar o INSERT.
     if tipo and instituicao and status:
 
         sql = f"""
@@ -48,5 +59,6 @@ for i, row in df.iterrows():
         })
 
 # OUTPUT
+# Salva os comandos gerados e apresenta o relatório do processamento.
 db.save_sql(output_sql)
 db.report()

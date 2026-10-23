@@ -89,3 +89,5 @@ Pull requests e melhorias são bem-vindos!
 Este projeto é distribuído sob a licença MIT. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.
 
 
+paraiba -> cambuci, folhas medicinais, tapebuia, frutiferas, goiaba  
+ribeira -> juçara, milho criolo, baleira, caixeta, 

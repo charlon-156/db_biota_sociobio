@@ -1,3 +1,12 @@
+###############################################################
+# Dev.: Charlon F. Monteiro
+# project: Banco de Dados Sociobiodiversidade
+# file: insert_pp-species.py
+# description: Generates SQL commands linking public policies to species
+#              using biological criteria defined in Excel spreadsheets.
+# Last update: 2026-10-23
+###############################################################
+
 import pandas as pd
 from utils.base import SQLGenerator
 from utils.helpers import normalize_key
@@ -8,19 +17,21 @@ sheet_conn = "Conexão com Políticas Públicas"
 sheet_species = "Informações sobre as espécies "
 output_sql = "inserts_public_policies_species.sql"
 
+# Carrega os dados de origem para a geração dos comandos SQL.
 df_conn = pd.read_excel(file_bio, sheet_name=sheet_conn)
 df_pp = pd.read_excel(file_pp)
 df_sp = pd.read_excel(file_bio, sheet_name=sheet_species)
 
 db = SQLGenerator(df_conn)
 
-# mapa políticas
+# mapa de dados das políticas públicas do Excel
 map_pp = {
     normalize_key(r["title"]): int(r["resourceID"])
     for _, r in df_pp.iterrows()
     if pd.notna(r["title"]) and pd.notna(r["resourceID"])
 }
 
+# Controla os vínculos já gerados para evitar duplicidades nesta execução.
 seen = set()
 
 for i, row in df_conn.iterrows():

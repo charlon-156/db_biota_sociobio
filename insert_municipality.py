@@ -1,3 +1,12 @@
+###############################################################
+# Dev.: Charlon F. Monteiro
+# project: Banco de Dados Sociobiodiversidade
+# file: insert_municipality.py
+# description: Generates SQL commands for municipality records from Excel,
+#              including regional and demographic information.
+# Last update: 2026-10-23
+###############################################################
+
 import pandas as pd
 from utils.base import SQLGenerator
 from utils.maps import map_rgi, map_rgint, map_region
@@ -7,6 +16,7 @@ from utils.helpers import normalize_map, safe_map
 file_path = "docs/municipality.xlsx"
 output_sql = "inserts_municipalities.sql"
 
+# Carrega os dados de origem para a geração dos comandos SQL.
 df = pd.read_excel(file_path)
 db = SQLGenerator(df)
 
@@ -46,6 +56,7 @@ for i, row in df.iterrows():
     populationByRacePreta = db.num(row.get("populationByRacePreta"))
 
 
+    # Gera o registro somente quando as regiões imediata e intermediária são reconhecidas.
     if rgi and rgint:
 
         sql = f"""
@@ -66,5 +77,6 @@ for i, row in df.iterrows():
         })
 
 # Output
+# Salva os comandos gerados e apresenta o relatório do processamento.
 db.save_sql(output_sql)
 db.report()

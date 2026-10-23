@@ -1,3 +1,12 @@
+###############################################################
+# Dev.: Charlon F. Monteiro
+# project: Banco de Dados Sociobiodiversidade
+# file: insert_species-fk.py
+# description: Generates SQL commands linking species to ecological attributes,
+#              uses and states from Excel spreadsheets.
+# Last update: 2026-10-23
+###############################################################
+
 import pandas as pd
 from utils.base import SQLGenerator
 from utils.maps import (map_lifeForm, map_substrate, map_biomes, map_states, map_typesOfUses, map_vegetation, map_luminosity)
@@ -6,6 +15,7 @@ from utils.helpers import normalize_map, process_multi, safe_map
 file_path = "docs/dados_biologicos.xlsx"
 output_sql = "inserts_species_fk.sql"
 
+# Carrega os dados de origem para a geração dos comandos SQL.
 df = pd.read_excel(file_path, "Informações sobre as espécies ")
 db = SQLGenerator(df)
 
@@ -18,6 +28,7 @@ n_map_types = normalize_map(map_typesOfUses)
 n_map_veg = normalize_map(map_vegetation)
 n_map_lum = normalize_map(map_luminosity)
 
+# Controla os vínculos já gerados para evitar duplicidades nesta execução.
 seen = set()
 
 # Loop principal
@@ -33,6 +44,7 @@ for i, row in df.iterrows():
         })
         continue
 
+    # Define coluna de origem, valores, mapa, tabela de vínculo e chave de destino.
     tasks = [
         ("lifeForm", process_multi(row.get("lifeForm")), n_map_life, "species_lifeForms", "lifeFormID"),
         ("substrate", process_multi(row.get("substrate")), n_map_sub, "species_substrates", "substrateID"),
@@ -66,5 +78,6 @@ for i, row in df.iterrows():
                 })
 
 # Output
+# Salva os comandos gerados e apresenta o relatório do processamento.
 db.save_sql(output_sql)
 db.report()

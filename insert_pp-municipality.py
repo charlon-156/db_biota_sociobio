@@ -1,3 +1,12 @@
+###############################################################
+# Dev.: Charlon F. Monteiro
+# project: Banco de Dados Sociobiodiversidade
+# file: insert_pp-municipality.py
+# description: Generates SQL commands linking public policies to municipalities
+#              according to their geographic scope in Excel.
+# Last update: 2026-10-23
+###############################################################
+
 import pandas as pd
 from utils.base import SQLGenerator
 from utils.helpers import normalize_key
@@ -15,6 +24,7 @@ df_mun = pd.read_excel(file_municipalities)
 
 db = SQLGenerator(df_pp)
 
+# Relaciona nomes normalizados aos IDs disponíveis na planilha de municípios.
 map_municipalities = {
     normalize_key(r["municipality"]): int(r["municipalityID"])
     for _, r in df_mun.iterrows()
@@ -29,6 +39,8 @@ vale_paraiba = map_vale_paraiba
 litoral_norte = map_litoral_norte
 
 seen = set()
+
+# Controla os vínculos já gerados para evitar duplicidades nesta execução.
 
 for i, row in df_pp.iterrows():
 
@@ -93,7 +105,10 @@ for i, row in df_pp.iterrows():
                 seen.add(key)
                 
         continue
+
     
+    # Usa a lista de IDs definida para o Vale do Ribeira.
+
     if dominio_norm in ["vale do ribeira"]:
         
         for municipality_id in vale_ribeira:
@@ -111,7 +126,10 @@ for i, row in df_pp.iterrows():
                 seen.add(key)
                 
         continue
+
     
+    # Usa a lista de IDs definida para o Vale do Paraiba.
+
     if dominio_norm in ["vale do paraiba"]:
         
         for municipality_id in vale_paraiba:

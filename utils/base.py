@@ -75,6 +75,9 @@ class SQLGenerator:
 
     def save_errors(self, filename=None):
         if not self.erros:
+            stale = os.path.join(self.error_dir, "errors-" + os.path.splitext(self.sql_filename)[0] + ".csv")
+            if os.path.exists(stale):
+                os.remove(stale)
             return None
 
         if filename is None:
@@ -115,6 +118,7 @@ class SQLGenerator:
                 print(f"📄 Arquivo de erros: {error_file}")
 
         else:
+            self.save_errors()
             print("✅ Nenhum erro encontrado")
 
         # retorno estruturado (útil pra automação/testes)

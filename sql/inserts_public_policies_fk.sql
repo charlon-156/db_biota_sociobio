@@ -90,7 +90,4 @@ INSERT INTO pp_typology (resourceID, typologyID) VALUES (76, 2);
 INSERT INTO pp_typology (resourceID, typologyID) VALUES (77, 3);
 INSERT INTO pp_typology (resourceID, typologyID) VALUES (78, 1);
 INSERT INTO pp_typology (resourceID, typologyID) VALUES (79, 2);
-INSERT INTO pp_typology (resourceID, typologyID) VALUES (80, 4);
-INSERT INTO pp_typology (resourceID, typologyID) VALUES (80, 3);
-INSERT INTO pp_typology (resourceID, typologyID) VALUES (81, 2);
-INSERT INTO pp_typology (resourceID, typologyID) VALUES (82, 2);
+INSERT INTO pp_typology (resourceID, typologyID) VALUES (80, 2);

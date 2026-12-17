@@ -8,15 +8,16 @@
 ###############################################################
 
 import pandas as pd
+from utils.data import load_species
 from utils.base import SQLGenerator
 from utils.maps import (map_lifeForm, map_substrate, map_biomes, map_states, map_typesOfUses, map_vegetation, map_luminosity)
 from utils.helpers import normalize_map, process_multi, safe_map
 
-file_path = "docs/dados_biologicos.xlsx"
+
 output_sql = "inserts_species_fk.sql"
 
 # Carrega os dados de origem para a geração dos comandos SQL.
-df = pd.read_excel(file_path, "Informações sobre as espécies ")
+df = load_species()
 db = SQLGenerator(df)
 
 # normaliza maps

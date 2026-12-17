@@ -8,12 +8,13 @@
 ###############################################################
 
 import pandas as pd
+from utils.data import load_species
 from utils.base import SQLGenerator
 
 # 1. CARREGAMENTO DOS DADOS
-file_path = "docs/dados_biologicos.xlsx"
+
 # Carrega os dados de origem para a geração dos comandos SQL.
-df = pd.read_excel(file_path, sheet_name="Informações sobre as espécies ")
+df = load_species()
 
 db = SQLGenerator(df)
 
@@ -82,8 +83,8 @@ for i, row in df.iterrows():
     quantitySeed = f"'{quantity_raw}'" if quantity_raw else "NULL"
 
 
-    sql = f"""INSERT INTO species (vernacularName, family, scientificName, authorship, threatenedStatusIUCN, threatenedStatusCNCFLORA, origin, endemism, height, successionalStage, functionalGroup, dispersalSyndrome, lifeCycle, foliage, pollinationSyndrome, flowerFenology, fruitFenology, quantitySeed)
-        VALUES ({vernacular}, {family}, {scientific}, {authorship}, {threatenedIUCN}, {threatenedCNCFLORA}, {origin}, {endemism}, {height}, {successionalStage}, {functionalGroup}, {dispersalSyndrome}, {lifeCycle}, {foliage}, {pollinationSyndrome}, {flowerFenology}, {fruitFenology}, {quantitySeed});"""
+    sql = f"""INSERT INTO species (speciesID, vernacularName, family, scientificName, authorship, threatenedStatusIUCN, threatenedStatusCNCFLORA, origin, endemism, height, successionalStage, functionalGroup, dispersalSyndrome, lifeCycle, foliage, pollinationSyndrome, flowerFenology, fruitFenology, quantitySeed)
+        VALUES ({int(row["speciesID"])}, {vernacular}, {family}, {scientific}, {authorship}, {threatenedIUCN}, {threatenedCNCFLORA}, {origin}, {endemism}, {height}, {successionalStage}, {functionalGroup}, {dispersalSyndrome}, {lifeCycle}, {foliage}, {pollinationSyndrome}, {flowerFenology}, {fruitFenology}, {quantitySeed});"""
 
     db.inserts.append(sql)
 

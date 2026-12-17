@@ -8,6 +8,7 @@
 ###############################################################
 
 import pandas as pd
+from utils.data import validate_ids
 from utils.base import SQLGenerator
 from utils.maps import map_tipo, map_instituicao, map_statusLaw
 from utils.helpers import normalize_map, safe_map
@@ -17,7 +18,7 @@ file_path = "docs/public_policies.xlsx"
 output_sql = "inserts_public_policies.sql"
 
 # Carrega os dados de origem para a geração dos comandos SQL.
-df = pd.read_excel(file_path)
+df = validate_ids(pd.read_excel(file_path), "resourceID")
 db = SQLGenerator(df)
 
 # normaliza maps (tipo, instituicao e status)
@@ -43,8 +44,8 @@ for i, row in df.iterrows():
 
         sql = f"""
         INSERT INTO public_policies 
-        (title, description, bibliographicCitation, references_url, justification, typeID, institutionID, LegislativeStatusID)
-        VALUES ({title}, {description}, {fonte}, {site}, {justification}, {tipo}, {instituicao}, {status});
+        (resourceID, title, description, bibliographicCitation, references_url, justification, typeID, institutionID, LegislativeStatusID)
+        VALUES ({int(row["resourceID"])}, {title}, {description}, {fonte}, {site}, {justification}, {tipo}, {instituicao}, {status});
         """
 
         db.add_insert(sql.strip())

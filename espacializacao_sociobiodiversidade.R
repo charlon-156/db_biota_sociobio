@@ -132,15 +132,19 @@ paleta_cat <- c("#20808D", "#A84B2F", "#1B474D", "#FFC553",
 # AJUSTE AQUI o caminho da pasta onde estão os 5 arquivos.
 # =============================================================================
 
-dir_dados <- "C:/Users/charl/programs/db_biota_sociobio/docs"                       # <- pasta com os arquivos de entrada # nolint
+dir_dados <- Sys.getenv("SOCIOBIO_DOCS", unset = "docs")                       # <- pasta com os arquivos de entrada # nolint
 dir_saida <- file.path(dir_dados, "repo")
 dir.create(dir_saida, recursive = TRUE, showWarnings = FALSE)
 
 arq_abioticos <- file.path(dir_dados, "Dados abióticos.xlsx")
-arq_biologico <- file.path(dir_dados, "dados_biologicos.xlsx")
+arq_biologico <- file.path(dir_dados, "especies de interesse - rev 1.xlsx")
 arq_municipio <- file.path(dir_dados, "municipality.xlsx")
 arq_politicas <- file.path(dir_dados, "public_policies.xlsx")
 arq_ligacao   <- file.path(dir_dados, "public_policies_species.csv")
+pendencias <- file.path(dir_dados, "..", "sql", "error", "errors-inserts_public_policies_species.csv")
+if (file.exists(pendencias)) {
+  warning("Vínculos parciais: existem pendências de associação em sql/error. Não interpretar ausências como lacunas normativas.")
+}
 
 # Função utilitária para salvar gráficos de forma padronizada -----------------
 salvar_fig <- function(plot, nome, larg = 10, alt = 7, dpi = 200) {
@@ -221,6 +225,10 @@ ligacao <- read_csv(arq_ligacao, show_col_types = FALSE) %>%
   ) %>%
   distinct()
 
+if (any(!ligacao$speciesID %in% especies$speciesID) ||
+    any(!ligacao$resourceID %in% politicas$resourceID)) {
+  stop("CSV de vínculos incompatível com as planilhas: execute gerar_dados.py novamente.")
+}
 message("Resumo da leitura:")
 message("  municípios: ", nrow(municipios))
 message("  Köppen    : ", nrow(koppen))

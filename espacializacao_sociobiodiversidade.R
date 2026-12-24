@@ -9,7 +9,8 @@
 #            a correlação entre POLÍTICAS PÚBLICAS e ESPÉCIES de interesse.
 #
 # Como usar :
-#   1. Ajuste o caminho em `dir_dados` (pasta com os 5 arquivos enviados).
+#   1. Ajuste o caminho em `dir_dados` (pasta com as planilhas e o CSV de vínculos).
+#   4. Para fazer consultas novas, use as funções do BLOCO 8 (fim do arquivo).
 #   2. Rode o script inteiro (source) ou bloco a bloco.
 #   3. Todos os gráficos são salvos em `dir_saida` (subpasta "figuras").
 #
@@ -317,6 +318,32 @@ g_pol_status <- politicas %>%
        caption = "Fonte: dados do projeto")
 salvar_fig(g_pol_status, "05_politicas_por_situacao")
 
+# Conta valores de uma coluna que pode ter vários itens separados por "//" ----
+contar <- function(tabela, coluna) {
+  tabela %>%
+    select(valor = all_of(coluna)) %>%
+    filter(!is.na(valor)) %>%
+    separate_rows(valor, sep = "//") %>%
+    mutate(valor = str_squish(valor)) %>%
+    filter(valor != "") %>%
+    count(valor, sort = TRUE)
+}
+
+grafico_barras <- function(contagem, titulo, eixo_x = "Nº de registros") {
+  ggplot(contagem, aes(x = n, y = fct_reorder(valor, n))) +
+    geom_col(fill = cor_primaria) +
+    geom_text(aes(label = n), hjust = -0.2, size = 3) +
+    scale_x_continuous(expand = expansion(mult = c(0, 0.1))) +
+    labs(title = titulo, x = eixo_x, y = NULL, caption = "Fonte: dados do projeto")
+}
+
+salvar_fig(grafico_barras(contar(especies, "typesOfUses"),
+                          "Espécies por tipo de uso", "Nº de espécies"),
+           "15_especies_por_tipo_de_uso")
+salvar_fig(grafico_barras(contar(politicas, "Typology"),
+                          "Políticas públicas por tipologia", "Nº de políticas"),
+           "16_politicas_por_tipologia")
+
 
 # =============================================================================
 # BLOCO 4 — DADOS CLIMÁTICOS / ABIÓTICOS
@@ -385,7 +412,7 @@ salvar_fig(g_climograma, "07_climograma_medio")
 # Rótulos legíveis para políticas e espécies ----------------------------------
 rot_politicas <- politicas %>%
   transmute(resourceID,
-            rotulo_pol = str_squish(paste0(coalesce(type, "Política"), " ",
+            rotulo_pol = str_squish(paste0("[", resourceID, "] ", coalesce(type, "Política"), " ",
                                            str_trunc(coalesce(title, ""), 30))))
 rot_especies <- especies %>%
   transmute(speciesID,
@@ -400,15 +427,22 @@ ligacao_rot <- ligacao %>%
     rotulo_sp  = coalesce(rotulo_sp,  paste0("Espécie ", speciesID))
   )
 
+# Políticas "gerais" (ligadas a TODAS as espécies) x "específicas" -------------
+abrangencia <- ligacao_rot %>% count(resourceID, rotulo_pol, name = "n_especies")
+ids_especificas <- abrangencia$resourceID[abrangencia$n_especies < nrow(especies)]
+n_gerais <- nrow(abrangencia) - length(ids_especificas)
+message("Políticas com vínculo: ", nrow(abrangencia), " | gerais: ", n_gerais,
+        " | específicas: ", length(ids_especificas))
+
 # 5.A HEATMAP (matriz de incidência) ------------------------------------------
 g_heatmap <- ligacao_rot %>%
-  count(rotulo_pol, rotulo_sp) %>%
-  ggplot(aes(x = rotulo_sp, y = rotulo_pol, fill = n)) +
-  geom_tile(color = "white", linewidth = 0.3) +
-  scale_fill_gradient(low = "#BCE2E7", high = cor_primaria, name = "Vínculo") +
-  labs(title = "Matriz de correlação: políticas públicas x espécies",
-       subtitle = "Cada célula indica um vínculo entre uma política e uma espécie",
-       x = "Espécie", y = "Política pública",
+  left_join(abrangencia %>% select(resourceID, n_especies), by = "resourceID") %>%
+  ggplot(aes(x = rotulo_sp, y = fct_reorder(rotulo_pol, n_especies))) +
+  geom_tile(fill = cor_primaria, color = "white", linewidth = 0.3) +
+  labs(title = "Matriz de vínculos: políticas públicas x espécies",
+       subtitle = paste0(n_gerais, " das ", nrow(abrangencia),
+                         " políticas se aplicam a todas as ", nrow(especies), " espécies"),
+       x = "Espécie", y = "[ID] Política pública",
        caption = "Fonte: tabela de ligação do projeto") +
   theme(axis.text.x = element_text(angle = 60, hjust = 1, size = 7),
         axis.text.y = element_text(size = 7))
@@ -429,7 +463,6 @@ salvar_fig(g_sp_top, "09_especies_mais_vinculadas")
 
 g_pol_top <- ligacao_rot %>%
   count(rotulo_pol, sort = TRUE) %>%
-  slice_head(n = 20) %>%
   ggplot(aes(x = n, y = fct_reorder(rotulo_pol, n))) +
   geom_col(fill = cor_secundaria) +
   geom_text(aes(label = n), hjust = -0.2, size = 3) +
@@ -437,16 +470,18 @@ g_pol_top <- ligacao_rot %>%
   labs(title = "Políticas que abrangem mais espécies",
        x = "Nº de espécies abrangidas", y = NULL,
        caption = "Fonte: tabela de ligação do projeto")
-salvar_fig(g_pol_top, "10_politicas_mais_abrangentes")
+salvar_fig(g_pol_top, "10_politicas_mais_abrangentes", alt = 10)
 
 # 5.C REDE (grafo bipartido) políticas <-> espécies ---------------------------
 # Só roda se os pacotes de rede (igraph/ggraph/tidygraph) carregaram.
 if (isTRUE(TEM_REDE)) {
-  nos_pol <- ligacao_rot %>% distinct(name = rotulo_pol) %>% mutate(tipo = "Política")
-  nos_sp  <- ligacao_rot %>% distinct(name = rotulo_sp)  %>% mutate(tipo = "Espécie")
+  # As políticas gerais ligam-se a tudo e escondem o padrão: a rede mostra as específicas.
+  lig_rede <- ligacao_rot %>% filter(resourceID %in% ids_especificas)
+  nos_pol <- lig_rede %>% distinct(name = rotulo_pol) %>% mutate(tipo = "Política")
+  nos_sp  <- lig_rede %>% distinct(name = rotulo_sp)  %>% mutate(tipo = "Espécie")
   nos <- bind_rows(nos_pol, nos_sp)
 
-  arestas <- ligacao_rot %>% transmute(from = rotulo_pol, to = rotulo_sp)
+  arestas <- lig_rede %>% transmute(from = rotulo_pol, to = rotulo_sp)
 
   grafo <- tbl_graph(nodes = nos, edges = arestas, directed = FALSE) %>%
     mutate(grau = centrality_degree())
@@ -455,13 +490,13 @@ if (isTRUE(TEM_REDE)) {
   g_rede <- ggraph(grafo, layout = "fr") +
     geom_edge_link(alpha = 0.25, color = "grey60") +
     geom_node_point(aes(color = tipo, size = grau)) +
-    geom_node_text(aes(label = ifelse(grau >= quantile(grau, 0.85), name, "")),
-                   repel = TRUE, size = 2.5, max.overlaps = 20) +
+    geom_node_text(aes(label = name),
+                   repel = TRUE, size = 2.5, max.overlaps = Inf) +
     scale_color_manual(values = c("Política" = cor_secundaria, "Espécie" = cor_primaria),
                        name = NULL) +
     scale_size_continuous(range = c(1.5, 8), name = "Grau (conexões)") +
-    labs(title = "Rede de correlação: políticas públicas e espécies",
-         subtitle = "Nós maiores = mais conexões; rótulos apenas para os mais conectados",
+    labs(title = "Rede: políticas específicas e espécies",
+         subtitle = paste0("Não mostra as ", n_gerais, " políticas que se aplicam a todas as espécies"),
          caption = "Fonte: tabela de ligação do projeto") +
     theme_void(base_size = 12) +
     theme(plot.title = element_text(face = "bold", size = 14),
@@ -600,3 +635,82 @@ parse_geometria_excel <- function(txt) {
 # =============================================================================
 message("\nConcluído. Todas as figuras foram salvas em: ", normalizePath(dir_saida))
 message("Mapas (Bloco 6A) dependem do pacote geobr e de internet na 1ª execução.")
+
+
+# =============================================================================
+# BLOCO 8 — CONSULTAS
+# -----------------------------------------------------------------------------
+# Rode o script inteiro uma vez. Depois, copie um exemplo (sem o #) para o
+# Console e troque os termos. A busca ignora maiúsculas, mas respeita acentos.
+# =============================================================================
+
+filtrar <- function(df, coluna, termo) {
+  if (is.null(termo)) return(df)
+  df %>% filter(str_detect(coalesce(as.character(.data[[coluna]]), ""),
+                           regex(termo, ignore_case = TRUE)))
+}
+
+consultar_especies <- function(nome = NULL, cientifico = NULL, familia = NULL,
+                               iucn = NULL, uso = NULL, forma_de_vida = NULL) {
+  r <- especies %>%
+    filtrar("vernacularName", nome) %>%
+    filtrar("scientificName", cientifico) %>%
+    filtrar("family", familia) %>%
+    filtrar("typesOfUses", uso) %>%
+    filtrar("lifeForm", forma_de_vida)
+  if (!is.null(iucn)) r <- r %>% filter(threatenedStatusIUCN %in% iucn)
+  r %>% select(speciesID, vernacularName, scientificName, family,
+               threatenedStatusIUCN, lifeForm, typesOfUses)
+}
+
+consultar_politicas <- function(palavra = NULL, titulo = NULL, tipo = NULL,
+                                situacao = NULL, tipologia = NULL) {
+  politicas %>%
+    filtrar("description", palavra) %>%
+    filtrar("title", titulo) %>%
+    filtrar("type", tipo) %>%
+    filtrar("LegislativeStatus", situacao) %>%
+    filtrar("Typology", tipologia) %>%
+    select(resourceID, type, title, LegislativeStatus, Typology, description)
+}
+
+# Políticas ligadas às espécies cujo nome popular OU científico contém `nome`
+politicas_da_especie <- function(nome, so_especificas = FALSE) {
+  alvo <- especies %>%
+    filter(str_detect(paste(coalesce(vernacularName, ""), coalesce(scientificName, "")),
+                      regex(nome, ignore_case = TRUE)))
+  r <- ligacao %>%
+    inner_join(alvo %>% select(speciesID, vernacularName, scientificName), by = "speciesID") %>%
+    inner_join(politicas %>% select(resourceID, type, title, LegislativeStatus), by = "resourceID")
+  if (so_especificas) r <- r %>% filter(resourceID %in% ids_especificas)
+  r %>% arrange(speciesID, resourceID)
+}
+
+# Espécies ligadas à política com o ID informado (o [ID] que aparece nos gráficos)
+especies_da_politica <- function(id) {
+  ligacao %>%
+    filter(resourceID == id) %>%
+    inner_join(especies %>% select(speciesID, vernacularName, scientificName,
+                                   family, threatenedStatusIUCN), by = "speciesID") %>%
+    arrange(scientificName)
+}
+
+# Salva o resultado de uma consulta em docs/consultas (abre no Excel)
+salvar_consulta <- function(tabela, nome) {
+  pasta <- file.path(dir_dados, "consultas")
+  dir.create(pasta, showWarnings = FALSE)
+  write_excel_csv2(tabela, file.path(pasta, paste0(nome, ".csv")), na = "")
+  invisible(tabela)
+}
+
+# EXEMPLOS --------------------------------------------------------------------
+# consultar_especies(familia = "Myrtaceae")
+# consultar_especies(uso = "Medicinal", forma_de_vida = "Arbórea")
+# consultar_especies(iucn = c("VU", "EN", "CR"))
+# consultar_politicas(palavra = "bioeconomia", situacao = "Vigente")
+# politicas_da_especie("Juçara", so_especificas = TRUE)
+# especies_da_politica(79)
+# contar(consultar_especies(uso = "Alimentício"), "family")
+# print(grafico_barras(contar(consultar_especies(uso = "Medicinal"), "family"),
+#                      "Plantas medicinais por família"))
+# salvar_consulta(consultar_especies(uso = "Artesanal"), "especies_artesanato")
